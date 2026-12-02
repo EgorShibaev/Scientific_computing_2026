@@ -1,0 +1,423 @@
+\chapter{Matrix Factorizations}
+\chaptermark{Matrix Factorizations}
+\label{chap:matrix-factorizations}
+\input{figures/ch10-diagrams}
+
+\section{LU and the work of elimination}
+Suppose several loads \(b\) act on the same structure. For each load we
+must solve \(Ax=b\), with the same square matrix \(A\). Which part of
+elimination can we do once?
+
+\begin{definition}[LU with row pivoting]
+For an invertible \(n\times n\) matrix, Gaussian elimination with row
+swaps gives \(PA=LU\). \(P\) reorders the rows, \(L\) is lower triangular
+with ones on its diagonal, and \(U\) is upper triangular.
+\end{definition}
+
+Consider a system with three unknowns. The first pivot is \(4\).
+Subtract \(1/2\) of the first row from the second and \(1/4\) from the third:
+\[
+ A=\begin{pmatrix}4&2&0\\2&2&1\\1&3&1\end{pmatrix}
+ \ \longrightarrow\
+ \begin{pmatrix}4&2&0\\0&1&1\\0&5/2&1\end{pmatrix}.
+\]
+\emph{Partial pivoting} chooses an entry of largest absolute value in the
+active column, among the rows still being reduced. Here the second pivot
+is \(5/2\). Swap the last two rows. Their first-column multipliers must
+travel with them: the new second row is the one that used \(1/4\).
+Subtract \(2/5\) of the new second row from the third. The factors are
+\[
+ P=\begin{pmatrix}1&0&0\\0&0&1\\0&1&0\end{pmatrix},\qquad
+ L=\begin{pmatrix}1&0&0\\1/4&1&0\\1/2&2/5&1\end{pmatrix},\qquad
+ U=\begin{pmatrix}4&2&0\\0&5/2&1\\0&0&3/5\end{pmatrix}.
+\]
+For \(b=(8,9,10)^\top\), forward substitution in \(Lz=Pb\) gives
+\(z=(8,8,9/5)^\top\). In \(Ux=z\), read upward: \(x_3=3\), \(x_2=2\),
+\(x_1=1\). Both triangular factors can be reused for a new load.
+
+\subsection*{What changes at size \(n\)?}
+After moving a nonzero pivot \(p\) into place, split off its row and column.
+The column \(c\) lies below it, the row \(a^\top\) lies to its right, and
+\(B\) is the remaining square block. One step of elimination gives
+\[
+ \begin{pmatrix}p&a^\top\\c&B\end{pmatrix}
+ =
+ \begin{pmatrix}1&0\\c/p&I\end{pmatrix}
+ \begin{pmatrix}p&a^\top\\0&B-(c/p)a^\top\end{pmatrix}.
+\]
+The updated block \(B-(c/p)a^\top\) is the \emph{Schur complement} of \(p\).
+Its first column in the example is \((1,5/2)^\top\). Repeat there. A dense
+factorization updates \((n-1)^2+(n-2)^2+\cdots+1=O(n^3)\) entries in all.
+Each later triangular solve costs \(O(n^2)\).
+
+\clearpage
+\section{Cholesky for a positive-definite covariance}
+Suppose we want to draw a Gaussian vector with a given mean \(\mu\) and
+positive-definite covariance \(C\). Start with independent standard normal
+coordinates \(Z\sim\mathcal N(0,I_d)\). For any fixed matrix \(L\), the vector
+\(X=\mu+LZ\) has mean \(\mu\) and covariance
+\[
+ \Cov(X)=L\Cov(Z)L^\top=LL^\top.
+\]
+To obtain the desired covariance, we therefore need a factor \(L\)
+satisfying \(LL^\top=C\).
+
+\begin{theorem}[Cholesky factorization]
+Every real symmetric positive-definite matrix \(C\) has a unique factorization
+\(C=LL^\top\) with \(L\) lower triangular and its diagonal entries positive.
+\end{theorem}
+To construct it, isolate the first diagonal entry \(h\) and its column \(c\).
+Matching the first column of the product forces
+\[
+ C=\begin{pmatrix}h&c^\top\\c&B\end{pmatrix},\qquad
+ L=\begin{pmatrix}\sqrt h&0\\c/\sqrt h&L_2\end{pmatrix},\qquad
+ L_2L_2^\top=B-\frac{cc^\top}{h}.
+\]
+Why can we continue? Positive definiteness gives \(h>0\). For nonzero \(z\),
+substitute \(x=(-c^\top z/h,z^\top)^\top\) into \(x^\top Cx\). The result
+is \(z^\top(B-cc^\top/h)z>0\). The smaller matrix therefore satisfies
+exactly the same condition. This also proves uniqueness by recursion.
+
+Once \(L\) is known, each fresh draw \(Z\) gives a sample \(\mu+LZ\)
+from \(\mathcal N(\mu,C)\). The rows of \(L\) specify how to mix the
+independent coordinates. The dot product of rows \(i\) and \(j\) is
+\((LL^\top)_{ij}=C_{ij}\), the covariance of the two resulting coordinates.
+
+\clearpage
+\section{Eigenvectors and the variance of a projection}
+Given a random vector \(X\in\Real^d\), along which direction is its
+spread greatest? Pick a unit vector \(v\). The scalar \(v^\top X\)
+is the coordinate of \(X\) along that direction. We compare unit vectors
+because doubling \(v\) would quadruple the variance without changing the axis.
+
+Write \(\mu=\Expect[X]\) and \(C=\Expect[(X-\mu)(X-\mu)^\top]\), assuming finite
+second moments. The centered projection is \(v^\top(X-\mu)\). Its square
+is the product of that scalar and its transpose, so
+\[
+ \Var(v^\top X)
+ =\Expect\!\left[v^\top(X-\mu)(X-\mu)^\top v\right]
+ =v^\top C v .
+\]
+This identity holds for any fixed \(v\). The unit-length restriction
+enters when we compare directions.
+
+\begin{theorem}[Spectral theorem for real symmetric matrices]
+A real symmetric matrix \(C\) has an orthonormal basis of eigenvectors
+\(q_1,\ldots,q_d\). With these as columns of \(Q\), we have
+\(C=Q\Lambda Q^\top\), where \(\Lambda\) is diagonal and
+\(Cq_i=\lambda_i q_i\).
+\end{theorem}
+Along a unit eigenvector \(q_i\), the projected variance is
+\(q_i^\top Cq_i=\lambda_i\). In particular, covariance eigenvalues
+are nonnegative. Order them as \(\lambda_1\ge\cdots\ge\lambda_d\).
+For an arbitrary unit vector, write \(v=\sum_i a_i q_i\), where
+\(a_i=q_i^\top v\). Orthonormality gives \(\sum_i a_i^2=1\) and cancels
+the cross terms:
+\[
+ v^\top C v
+ =\sum_{i,j}a_i a_j\lambda_j\,q_i^\top q_j
+ =\sum_{i=1}^d a_i^2\lambda_i.
+\]
+This is a weighted average. It reaches its maximum \(\lambda_1\) along
+\(q_1\) and its minimum \(\lambda_d\) along \(q_d\). If the largest
+eigenvalue is repeated, every unit vector in its eigenspace gives the
+same maximum. Among unit directions perpendicular to \(q_1\), the weight
+\(a_1^2\) is zero, so \(q_2\) attains the largest remaining variance.
+This is how PCA chooses successive directions.
+
+\clearpage
+\section{Thin QR for a rectangular design}
+A sensor is calibrated twice at each of three settings \(t=-1,0,1\).
+We want a quadratic \(a+bt+ct^2\) that predicts the response from
+the setting. Stack its predictions for all six observations in \(Aw\):
+\[
+ A=\begin{pmatrix}1&-1&1\\1&-1&1\\1&0&0\\1&0&0\\1&1&1\\1&1&1\end{pmatrix},
+ \qquad y=\begin{pmatrix}0\\2\\1\\3\\4\\6\end{pmatrix},
+ \qquad w=(a,b,c)^\top .
+\]
+Each pair of repeats must receive the same prediction. The readings
+in each pair differ, so no coefficients fit all six values. We choose
+\(w\) to minimize \(\|y-Aw\|_2^2\).
+
+\begin{definition}[Thin QR]
+For a real \(m\times n\) matrix with \(n\) independent columns,
+\(A=QR\), where \(Q\) is \(m\times n\), \(Q^\top Q=I_n\), and \(R\)
+is \(n\times n\), upper triangular and invertible.
+\end{definition}
+The columns of \(Q\) span the same space of predictions as the columns
+of \(A\). Here that space has three dimensions inside \(\Real^6\).
+The projection of \(y\) onto it is \(\hat y=QQ^\top y\).
+The residual \(y-\hat y\) is perpendicular to every prediction because
+\(Q^\top(y-QQ^\top y)=0\).
+\begin{center}\FactorProjection\end{center}
+The sketch shows the right angle. In six dimensions the same Pythagorean
+identity gives
+\[
+ \|y-Aw\|_2^2=\|y-\hat y\|_2^2+\|Q^\top y-Rw\|_2^2 .
+\]
+The first term stays fixed. Back substitution in \(R\hat w=Q^\top y\)
+sets the second to zero.
+
+\clearpage
+\subsection*{What information does the third column add?}
+The first two columns of \(A\) are the constant vector and the settings
+\(t=(-1,-1,0,0,1,1)^\top\). They are orthogonal because the settings
+sum to zero. Normalize them to get \(q_1=\mathbf1/\sqrt6\) and \(q_2=t/2\).
+The squared settings have mean \(2/3\) and zero dot product with \(t\).
+Subtracting their constant part leaves
+\[
+ (1,1,0,0,1,1)^\top-\tfrac23\mathbf1
+  =\tfrac13(1,1,-2,-2,1,1)^\top.
+\]
+Divide this residual by its length \(2/\sqrt3\) to get
+\(q_3=(1,1,-2,-2,1,1)^\top/\sqrt{12}\). This direction measures
+how much the middle setting differs from the two ends. With
+\(Q=[q_1,q_2,q_3]\), the coordinates of the columns and readings are
+\[
+ R=Q^\top A=\begin{pmatrix}\sqrt6&0&4/\sqrt6\\0&2&0\\0&0&2/\sqrt3\end{pmatrix},
+ \qquad Q^\top y=\begin{pmatrix}16/\sqrt6\\4\\2/\sqrt3\end{pmatrix}.
+\]
+The last equation gives \(c=1\), the second gives \(b=2\), and the
+first gives \(a=2\). The fitted values are the three pair means,
+\(1,2,5\), each repeated twice. Their residuals \((-1,1,-1,1,-1,1)\)
+sum to zero within every pair, hence are perpendicular to all three columns.
+\begin{center}\FactorQuadFit\end{center}
+The curve is \(2+2t+t^2\). Each vertical pair has one reading one unit
+above its prediction and one a unit below.
+
+\clearpage
+\subsection*{How do we build \(R\) with thousands of rows?}
+In the calibration example we subtracted the projections by hand. A
+common way to compute a dense QR uses \emph{Householder reflections}.
+One reflection can zero the whole part of a column below its diagonal.
+For a nonzero column segment \(x\), let \(e_1\) be the first coordinate vector,
+choose \(\alpha=-\operatorname{sign}(x_1)\|x\|_2\) (use a positive sign at
+zero), and set \(v=x-\alpha e_1\). The matrix
+\[
+ H=I-2\frac{vv^\top}{v^\top v}
+\]
+reverses the component parallel to \(v\) and keeps perpendicular
+components. Thus \(H^\top H=I\). Since \(\alpha^2=x^\top x\),
+\(v^\top v=2v^\top x\), giving \(Hx=x-v=\alpha e_1\).
+The sign choice keeps the subtraction in \(v_1\) from cancelling.
+
+First reflect the whole first column. Next reflect only rows \(2\)
+through \(m\) of the second column, then rows \(3\) through \(m\)
+of the third. Each step preserves the zeros already made. If a column
+segment is already zero, skip that reflection. For full column rank,
+the resulting matrix has the form
+\[
+ H_n\cdots H_1 A=\begin{pmatrix}R\\0\end{pmatrix},\qquad
+ H_n\cdots H_1 y=\begin{pmatrix}g\\h\end{pmatrix}.
+\]
+Here the \(H_j\) include the identity on the earlier rows.
+Length preservation gives
+\[
+ \|Aw-y\|_2^2=\|Rw-g\|_2^2+\|h\|_2^2 .
+\]
+Solve \(Rw=g\). The last \(m-n\) coordinates of the transformed readings
+give the residual norm. In our calibration \(\|h\|_2^2=6\), one unit of
+squared error per reading. Applying a reflection requires a dot product
+and a scaled vector subtraction. Storing the reflection vectors lets us
+apply them to another response without building an \(m\times m\) matrix.
+
+\clearpage
+\section{SVD links parameter directions to prediction directions}
+In the calibration, a change in three coefficients produces a change
+in six predictions. An eigenvector equation \(Av=\lambda v\) cannot
+equate vectors in those two different spaces. Instead pick a unit
+coefficient direction \(v_i\), measure the length \(\sigma_i=\|Av_i\|_2\),
+and name the unit prediction direction \(u_i=Av_i/\sigma_i\) when the
+length is positive. Can we choose the \(v_i\) so that both sets of
+directions are orthonormal?
+\begin{theorem}[Compact singular value decomposition]
+If a real \(m\times n\) matrix \(A\) has rank \(r>0\), it admits
+\[
+ A=U_r\Sigma_r V_r^\top
+   =\sum_{i=1}^{r}\sigma_i u_i v_i^\top,\qquad
+ \sigma_1\ge\cdots\ge\sigma_r>0 .
+\]
+The \(r\) columns of \(U_r\in\Real^{m\times r}\) are orthonormal,
+as are those of \(V_r\in\Real^{n\times r}\).
+The diagonal entries of \(\Sigma_r\) are the singular values shown above.
+\end{theorem}
+
+\emph{Construction.} The symmetric matrix \(A^\top A\) has an orthonormal
+eigenbasis \(v_1,\ldots,v_n\). Its eigenvalues \(\lambda_i\) are
+nonnegative because \(x^\top A^\top Ax=\|Ax\|_2^2\). For each
+positive eigenvalue set
+\[
+ \sigma_i=\sqrt{\lambda_i},\qquad u_i=Av_i/\sigma_i .
+\]
+These output vectors have unit length. For distinct indices \(i,j\)
+with positive eigenvalues, their inner product is
+\[
+ u_i^\top u_j=\frac{v_i^\top A^\top A v_j}{\sigma_i\sigma_j}
+              =\frac{\lambda_j v_i^\top v_j}{\sigma_i\sigma_j}=0 .
+\]
+If \(\lambda_i=0\), then \(\|Av_i\|_2^2=0\), so that direction contributes
+nothing. Expand any input \(x\) in the eigenbasis and apply \(A\):
+\[
+ Ax=\sum_{i=1}^r (v_i^\top x)\,\sigma_i u_i .
+\]
+Reading this formula from right to left in matrix form gives the compact
+SVD. A full SVD extends both sets of columns to orthonormal bases and
+pads the diagonal matrix with zeros.
+
+\clearpage
+\subsection*{How far do the six fitted values move?}
+Return to the \(6\times3\) calibration matrix. Its squared stretches are
+the eigenvalues of
+\[
+ A^\top A=\begin{pmatrix}6&0&4\\0&4&0\\4&0&4\end{pmatrix}.
+\]
+Increasing the slope alone moves the predictions by \(t\), a vector of
+length two. Indeed \(v_2=(0,1,0)^\top\) is an eigenvector with
+eigenvalue \(4\), singular value \(2\), and left singular vector \(t/2\).
+The intercept and the quadratic coefficient interact because the constant
+and squared-setting columns have dot product four. Their two eigenvalues
+solve \((6-\lambda)(4-\lambda)-16=0\). In decreasing order the three
+singular values are
+\[
+ \sqrt{5+\sqrt{17}},\qquad 2,\qquad \sqrt{5-\sqrt{17}} .
+\]
+\begin{center}
+\includegraphics[width=.94\linewidth]{figures/ch10/calibration-directions.pdf}
+\end{center}
+The markers show the change in predicted response at each setting, with
+two readings per setting. Each panel changes the coefficients by a different
+unit vector \(v_i\). The length of the resulting six-vector is \(\sigma_i\).
+An equal-sized parameter change can move the predictions about
+\(3.23\) times farther in one direction than another.
+
+\begin{result}[Conditioning of least squares]
+For a matrix \(A\) of full column rank, the ratio of largest to smallest
+stretch is \(\kappa_2(A)=\sigma_1/\sigma_n\). The squared loss
+\(F(w)=\tfrac12\|Aw-y\|_2^2\) has Hessian \(A^\top A\), hence
+\(\kappa_2(A^\top A)=\kappa_2(A)^2\).
+\end{result}
+Here the curvature ratio is about \(10.4\). Along the \(i\)th right
+singular vector, one gradient step multiplies the coefficient error by
+\(1-\eta\sigma_i^2\), where \(\eta\) is the learning rate. To contract
+the error in every direction we need \(0<\eta<2/(5+\sqrt{17})\).
+This is the step-size condition of Chapter~8 applied to an actual design.
+In a nearly dependent design, explicitly forming \(A^\top A\) can lose
+accuracy by squaring the condition number. Householder QR operates
+directly on \(A\).
+
+\clearpage
+\subsection*{Four coefficients, only three independent features}
+Suppose a fourth feature is recorded: \(2+3t-t^2\). Write
+\(d=(2,3,-1)^\top\) so that the new design is \(D=[A,\;Ad]\).
+It is \(6\times4\), but still has rank three. Increasing its last coefficient
+by one and subtracting \(d\) from its first three leaves every prediction
+unchanged:
+\[
+ h=(-2,-3,1,1)^\top,\qquad Dh=0 .
+\]
+We already have one least-squares solution \(w_0=(2,2,1,0)^\top\).
+All solutions are \(w_0+s h\) for \(s\in\Real\): they produce the same
+fitted vector, and the one-dimensional null space accounts for every
+change of coefficients that preserves it. How can we pick one solution?
+
+\begin{definition}[Moore--Penrose pseudoinverse via the compact SVD]
+For \(D=U_r\Sigma_r V_r^\top\) of rank \(r>0\), set
+\(D^\dagger=V_r\Sigma_r^{-1}U_r^\top\).
+The vector \(D^\dagger y\) is the least-squares solution of smallest
+Euclidean norm.
+\end{definition}
+Indeed \(DD^\dagger y=U_r U_r^\top y\) projects the readings onto the
+prediction space. Its coefficients \(D^\dagger y\) lie in the span
+of \(V_r\), perpendicular to the null space. Adding any nonzero
+null vector therefore increases the squared norm. The inverse above
+divides only by the \(r\) positive singular values.
+
+For this design, impose perpendicularity directly:
+\[
+ (w_0+s h)^\top h=-9+15s=0,\qquad
+ D^\dagger y=(4/5,1/5,8/5,3/5)^\top.
+\]
+Compare these coefficients with \(w_0\): both predict \((1,1,2,2,5,5)^\top\).
+Zero singular values mean an exact ambiguity. A small positive
+\(\sigma_i\) produces a different problem: perturbing the observations
+by \(\delta u_i\) changes the minimum-norm answer by
+\((\delta/\sigma_i)v_i\). A weakly measured direction can amplify a small
+measurement error.
+
+\clearpage
+\section{Truncation and principal components}
+A term \(\sigma_i u_i v_i^\top\) reads one scalar \(v_i^\top x\)
+from an input and sends it along one output direction. Its rank is one.
+If we can keep only \(k\) terms, which ones minimize reconstruction error?
+\begin{theorem}[Best rank-\(k\) approximation]
+Let \(0\le k\le r=\operatorname{rank}(A)\) and keep the singular values
+in decreasing order. Among matrices of rank at most \(k\),
+\(A_k=\sum_{i=1}^k\sigma_i u_i v_i^\top\) minimizes
+\(\|A-B\|_F^2\), the sum of squared entrywise errors. Its error is
+\[
+ \|A-A_k\|_F^2=\sum_{i=k+1}^r\sigma_i^2 .
+\]
+\end{theorem}
+The error formula follows because the discarded rank-one terms are
+orthogonal in the entrywise inner product. The optimality assertion
+(Eckart--Young) says that even choosing entirely different directions
+cannot reduce that error at the same rank.
+
+For principal component analysis (PCA), let the \(N\ge2\) observations
+be rows of a matrix and subtract the sample mean from each row. Call
+the centered matrix \(X\). If its compact SVD is \(X=U_r\Sigma_r V_r^\top\),
+the sample covariance from Chapter~\ref{chap:joint-distributions} is
+\[
+ S=\frac{X^\top X}{N-1}
+  =V_r\,\frac{\Sigma_r^2}{N-1}\,V_r^\top .
+\]
+For a unit direction \(v\), the projected data have sample variance
+\(v^\top S v=\|Xv\|_2^2/(N-1)\). Projection onto that line leaves squared
+error \(\|X\|_F^2-\|Xv\|_2^2\) by Pythagoras. The first term is fixed,
+so maximizing projected variance gives the line with the least squared error.
+The columns of \(V_r\) are the principal directions with positive variance.
+Keeping the first \(k\) retains the largest \(k\) variances
+\(\sigma_i^2/(N-1)\) and minimizes the total squared reconstruction error.
+For a new observation written as a column \(x\), let \(\bar x\) be the
+training mean and \(V_k\) the matrix of the first \(k\) directions. Its
+coordinates and reconstruction are
+\[
+ z=V_k^\top(x-\bar x),\qquad \hat x=\bar x+V_k z .
+\]
+The mean and directions are shared by all observations. Once they are
+known, each observation needs only its own \(k\) coordinates.
+
+\clearpage
+\subsection*{How many coordinates does a handwritten digit need?}
+Each digit from Lecture~9 is an \(8\times8\) grayscale image. Flatten each
+image into a row of 64 pixel values. Use the same split as in that lecture:
+the first 1,497 images estimate the mean and principal directions, and the
+last 300 supply new images. Subtract the training mean to form the
+\(1{,}497\times64\) matrix \(X\).
+
+With \(k=12\), the shared basis \(V_{12}\) is \(64\times12\).
+A new image \(x\) needs 12 coordinates \(V_{12}^\top(x-\bar x)\) to
+locate its projection. Multiplying back by \(V_{12}\) and adding \(\bar x\)
+returns 64 reconstructed pixels. The three examples below use the same
+basis at each given \(k\).
+\begin{center}
+\includegraphics[width=.98\linewidth]{figures/ch10/digit-reconstruction.pdf}
+\end{center}
+The panel on the left shows held-out images. At \(k=4\), strokes blur
+together. At \(k=32\), thinner strokes and holes are visible again.
+The curve on the right measures a different quantity, computed over
+\emph{all training images}:
+\[
+ E(k)=\frac{\sum_{i=1}^{k}\sigma_i^2}{\sum_{i=1}^{r}\sigma_i^2}.
+\]
+Twelve directions retain \(78.7\%\) of training variance. If the requirement
+is at least \(95\%\), the first acceptable \(k\) is \(28\). This fraction
+describes the aggregate reconstruction error and does not guarantee a
+particular digit will be recognizable.
+
+\medskip
+{\small\textbf{Further reading.}
+\href{https://www.cs.cornell.edu/courses/cs4220/2026sp/lec/2026-02-13.html}{Cornell CS 4220 on LU, Cholesky, and Gaussian sampling}.
+\href{https://ee263.stanford.edu/lectures/ls_via_qr.pdf}{Stanford EE263 on least squares via QR}.
+\href{https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/resources/lecture-29-singular-value-decomposition/}{MIT 18.06, Lecture 29 on SVD}.
+\href{https://ee263.stanford.edu/lectures/26q3/original/18_pca.pdf}{Stanford EE263 on PCA}.}

@@ -1,0 +1,513 @@
+\documentclass[aspectratio=169,12pt]{beamer}
+% Build from the repository root: make lecture-10-slides
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,booktabs,array}
+\usepackage{tikz}
+\usefonttheme{professionalfonts}
+\definecolor{Ink}{HTML}{16324F}
+\definecolor{Blue}{HTML}{1F4E79}
+\definecolor{Orange}{HTML}{C46A13}
+\definecolor{Teal}{HTML}{007D80}
+\setbeamercolor{normal text}{fg=Ink,bg=white}
+\setbeamercolor{frametitle}{fg=Ink}
+\setbeamercolor{structure}{fg=Blue}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+\setbeamertemplate{footline}{}
+\addtobeamertemplate{footline}{}{\vspace*{3mm}}
+\setbeamertemplate{frametitle}{\vspace{3mm}\insertframetitle\par\vspace{1mm}}
+\newcommand{\slidespacing}{%
+  \setlength{\parskip}{0.2em}%
+  \setlength{\abovedisplayskip}{0.3em}%
+  \setlength{\belowdisplayskip}{0.3em}%
+  \setlength{\abovedisplayshortskip}{0.1em}%
+  \setlength{\belowdisplayshortskip}{0.2em}}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\setbeamertemplate{blocks}[default]
+\setbeamerfont{block title}{size=\normalsize,series=\bfseries}
+\setbeamerfont{block body}{size=\normalsize}
+\newenvironment{coursebox}[2]{%
+  \begingroup
+  \setbeamercolor{block title}{fg=#1,bg=#1!13!white}
+  \setbeamercolor{block body}{fg=Ink,bg=#1!4!white}
+  \begin{block}{#2}
+  \setlength{\parskip}{0.1em}
+  \setlength{\abovedisplayskip}{0.3em}
+  \setlength{\belowdisplayskip}{0.3em}
+  \setlength{\abovedisplayshortskip}{0.1em}
+  \setlength{\belowdisplayshortskip}{0.1em}
+}{\end{block}\endgroup}
+\newenvironment{definitionbox}[1]
+  {\begin{coursebox}{Blue}{Definition: #1}}{\end{coursebox}}
+\newenvironment{resultbox}[1]
+  {\begin{coursebox}{Teal}{Result: #1}}{\end{coursebox}}
+\input{../../figures/ch10-diagrams}
+\newcommand{\ask}[1]{\par\medskip{\color{Blue}\bfseries #1\par}}
+\AtBeginEnvironment{frame}{\slidespacing}
+\title{Matrix Factorizations}
+\hypersetup{pdftitle={Lecture 10: Matrix Factorizations},pdfsubject={Scientific Computing 2026}}
+\begin{document}
+{\setbeamercolor{background canvas}{bg=Ink}
+\begin{frame}[plain]
+\color{white}
+{\large Scientific Computing 2026\par}\vfill
+{\LARGE\bfseries Matrix Factorizations\par}\medskip
+{\large Solving equations and finding principal directions\par}\vfill
+{\large Lecture 10\par}\vspace{4mm}
+\end{frame}}
+
+\section{LU}
+\begin{frame}{What can we reuse when the load changes?}
+The same structure may be tested with many loads \(b\). Its matrix \(A\)
+stays fixed. Each time, we need \(Ax=b\).
+\begin{definitionbox}{LU with partial pivoting}
+For a nonsingular square matrix, elimination produces
+\[
+ PA=LU.
+\]
+\(P\) reorders the rows. \(L\) stores the elimination multipliers below
+a diagonal of ones. \(U\) contains the final upper triangle.
+\end{definitionbox}
+For each load, reorder \(b\), solve \(Lz=Pb\) top to bottom,
+then solve \(Ux=z\) bottom to top.
+\end{frame}
+
+\begin{frame}{The largest pivot can change after the first step}
+\[
+ \begin{pmatrix}4&2&0\\2&2&1\\1&3&1\end{pmatrix}
+ \ \longrightarrow\
+ \begin{pmatrix}4&2&0\\0&1&1\\0&5/2&1\end{pmatrix}
+ \ \longrightarrow\
+ \begin{pmatrix}4&2&0\\0&5/2&1\\0&1&1\end{pmatrix}.
+\]
+First subtract \(1/2\) of row one from row two, and \(1/4\) from row three.
+\medskip
+
+For the second column, partial pivoting compares the remaining entries
+\(1\) and \(5/2\). Swap the last two rows. Their stored first-column
+multipliers exchange places too.
+\ask{What multiple of the new second row cancels the last \(1\)?}
+\end{frame}
+
+\begin{frame}{Keep the two triangles}
+The last multiplier is \(1/(5/2)=2/5\). With \(P\) swapping rows two and three,
+\[
+ L=\begin{pmatrix}1&0&0\\1/4&1&0\\1/2&2/5&1\end{pmatrix},\qquad
+ U=\begin{pmatrix}4&2&0\\0&5/2&1\\0&0&3/5\end{pmatrix}.
+\]
+\[
+ b=\begin{pmatrix}8\\9\\10\end{pmatrix}
+ \ \xrightarrow{\;P\;}\ \begin{pmatrix}8\\10\\9\end{pmatrix}
+ \ \xrightarrow{\;Lz=Pb\;}\ \begin{pmatrix}8\\8\\9/5\end{pmatrix}
+ \ \xrightarrow{\;Ux=z\;}\ \begin{pmatrix}1\\2\\3\end{pmatrix}.
+\]
+Only the second and third entries of \(b\) exchange places. The
+unknowns keep their original order.
+\end{frame}
+
+\begin{frame}{One pivot reduces an \(n\times n\) problem to size \(n-1\)}
+Split off the pivot \(p\). Collect the remaining rows of its column
+in \(c\), the rest of its row in \(a^\top\), and the trailing block in \(B\).
+\[
+ \begin{pmatrix}p&a^\top\\c&B\end{pmatrix}
+ =
+ \begin{pmatrix}1&0\\c/p&I\end{pmatrix}
+ \begin{pmatrix}p&a^\top\\0&\color{Teal}{B-(c/p)a^\top}\end{pmatrix}.
+\]
+The lower-right block contains the updated equations. Repeat elimination
+inside it. Its side length shrinks by one at each pivot.
+\begin{resultbox}{Cost for dense systems}
+Factor once in \(O(n^3)\) operations. Each further right-hand side costs
+\(O(n^2)\) for the two triangular solves.
+\end{resultbox}
+\end{frame}
+
+\section{Cholesky and covariance}
+\begin{frame}{How do we draw a Gaussian with a given covariance?}
+We want a Gaussian vector with mean \(\mu\) and positive-definite covariance
+\(C\). Start with a vector \(Z\) of independent standard normal draws.
+If \(X=\mu+LZ\), then
+\[
+ \mathbb E[X]=\mu,\qquad \Cov(X)=L I_d L^\top=LL^\top .
+\]
+\begin{resultbox}{Cholesky factorization}
+Every real symmetric positive-definite \(C\) has a unique factorization
+\(C=LL^\top\) with \(L\) lower triangular and positive on its diagonal.
+\end{resultbox}
+Compute \(L\) once. Each fresh draw \(Z\) gives a sample \(\mu+LZ\).
+\end{frame}
+
+\begin{frame}{Cholesky finds one entire column at a time}
+Write \(h\) for the first diagonal entry, \(c\) for the column below it,
+and \(B\) for the remaining block. Matching the first column of
+\(C=LL^\top\) gives
+\[
+ C=\begin{pmatrix}h&c^\top\\c&B\end{pmatrix},\qquad
+ L=\begin{pmatrix}\sqrt h&0\\c/\sqrt h&L_2\end{pmatrix}.
+\]
+The first column of \(L\) contributes \(cc^\top/h\) to \(B\).
+The remaining columns must therefore satisfy
+\[
+ L_2L_2^\top=B-cc^\top/h .
+\]
+This smaller matrix is again positive definite. Repeat the same step
+until only a scalar remains.
+\end{frame}
+
+\section{Eigendecomposition}
+\begin{frame}{How much does a random vector vary along a direction?}
+Let \(X\in\mathbb R^d\) have mean \(\mu\) and covariance \(C\).
+Pick a unit vector \(v\). The scalar \(v^\top X\) is the coordinate
+of \(X\) along that direction.
+\[
+ \begin{aligned}
+ \Var(v^\top X)
+ &=\mathbb E\!\left[(v^\top(X-\mu))^2\right]\\
+ &=v^\top\underbrace{\mathbb E[(X-\mu)(X-\mu)^\top]}_{C}\,v
+ =v^\top C v .
+ \end{aligned}
+\]
+Why unit length? Doubling \(v\) would quadruple the variance while
+leaving the direction unchanged.
+\end{frame}
+
+\begin{frame}{What does a covariance eigenvalue measure?}
+A covariance matrix \(C\) is symmetric. The spectral theorem gives
+an orthonormal basis of eigenvectors \(q_1,\ldots,q_d\) with
+\(Cq_i=\lambda_i q_i\).
+\[
+ C=Q\Lambda Q^\top,\qquad
+ Q=[q_1,\ldots,q_d],\qquad
+ \Lambda=\operatorname{diag}(\lambda_1,\ldots,\lambda_d).
+\]
+\begin{resultbox}{Variance along an eigenvector}
+Project onto \(q_i\). Since \(q_i^\top q_i=1\),
+\[
+ \Var(q_i^\top X)=q_i^\top Cq_i=\lambda_i .
+\]
+\end{resultbox}
+\end{frame}
+
+\begin{frame}{Why is the largest eigenvalue the greatest variance?}
+Order the eigenvalues so \(\lambda_1\ge\cdots\ge\lambda_d\).
+Write any unit direction as \(v=Qa=\sum_i a_i q_i\).
+The squared coordinates \(a_i^2\) are nonnegative and sum to one.
+\[
+ \Var(v^\top X)=v^\top Q\Lambda Q^\top v=a^\top\Lambda a=\sum_i a_i^2\lambda_i .
+\]
+This weighted average lies between the smallest and largest eigenvalues.
+\[
+ \min_{\|v\|=1}\Var(v^\top X)=\lambda_d,\qquad
+ \max_{\|v\|=1}\Var(v^\top X)=\lambda_1 .
+\]
+Taking \(v=q_1\) attains the maximum. If several eigenvectors share
+\(\lambda_1\), every unit direction in their span also attains it.
+\end{frame}
+
+\section{QR and least squares}
+\begin{frame}{Six readings, three coefficients}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{.39\textwidth}\centering
+\begin{tabular}{c|cc}
+Setting \(t\)&\multicolumn{2}{c}{Readings}\\\hline
+\(-1\)&0&2\\
+\(0\)&1&3\\
+\(1\)&4&6
+\end{tabular}
+\end{column}
+\begin{column}{.57\textwidth}
+Predict \(a+bt+ct^2\). Each reading contributes one row
+\((1,t,t^2)\) to the \(6\times3\) design matrix \(A\).
+\end{column}
+\end{columns}
+\medskip
+With \(w=(a,b,c)^\top\), \(Aw\) contains six predictions. A pair of
+repeats gets one shared prediction even though its readings differ.
+\ask{Which \(w\) minimizes the total squared error \(\|y-Aw\|_2^2\)?}
+\end{frame}
+
+\begin{frame}{The projection lives in the space of readings}
+\begin{center}\FactorProjection\end{center}
+Here \(y\in\mathbb R^6\). The shaded region represents the
+three-dimensional space of predictions \(Aw\). At the closest point
+\(\hat y\), the residual is perpendicular to all three columns.
+\end{frame}
+
+\begin{frame}{QR gives the coordinates of the closest prediction}
+\begin{definitionbox}{Thin QR}
+For \(A\in\mathbb R^{m\times n}\) with independent columns,
+\(A=QR\), where \(Q^\top Q=I_n\) and \(R\) is upper triangular.
+Here the factors have sizes \(6\times3\) and \(3\times3\).
+\end{definitionbox}
+The projection is \(\hat y=QQ^\top y\). Pythagoras splits the squared error:
+\[
+ \|y-Aw\|_2^2=\|y-\hat y\|_2^2+\|Q^\top y-Rw\|_2^2 .
+\]
+Only the second term depends on \(w\). Set it to zero and solve
+\(R\hat w=Q^\top y\) from the last row up.
+\end{frame}
+
+\begin{frame}{What does the third feature add?}
+The first two columns are perpendicular: the settings
+\(t=(-1,-1,0,0,1,1)^\top\) sum to zero. Normalize to get
+\(q_1=\mathbf1/\sqrt6\) and \(q_2=t/2\).
+\medskip
+
+The squared settings have mean \(2/3\). Subtract their constant part:
+\[
+ (1,1,0,0,1,1)^\top-\tfrac23\mathbf1
+ =\tfrac13(1,1,-2,-2,1,1)^\top .
+\]
+This vector is perpendicular to both \(q_1\) and \(q_2\).
+After normalization, \(q_3\) measures the contrast between the middle
+setting and the two ends.
+\end{frame}
+
+\begin{frame}{Three equations give the calibration curve}
+\[
+ \underbrace{\begin{pmatrix}\sqrt6&0&4/\sqrt6\\0&2&0\\0&0&2/\sqrt3\end{pmatrix}}_{R}
+ \begin{pmatrix}a\\b\\c\end{pmatrix}
+ =
+ \underbrace{\begin{pmatrix}16/\sqrt6\\4\\2/\sqrt3\end{pmatrix}}_{Q^\top y}.
+\]
+Read upward. The last row gives \(c=1\), the middle gives \(b=2\),
+and the first gives \(a=2\).
+\[
+ \hat y(t)=2+2t+t^2 .
+\]
+\end{frame}
+
+\begin{frame}{Why do the fitted values equal the pair means?}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{.46\textwidth}\centering\FactorQuadFit\end{column}
+\begin{column}{.51\textwidth}
+The predictions at \(t=-1,0,1\) are \(1,2,5\). Within each pair, the
+two residuals are \(-1\) and \(+1\).
+
+Any coefficient change moves both predictions in a pair together.
+Their residuals cancel in every dot product with a design column.
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{A reflection can zero a thousand entries in one column}
+Let \(x\) be the active part of a column. Reflect it onto the first axis,
+choosing \(|\alpha|=\|x\|_2\) with \(x_1\alpha\le0\). For
+nonzero \(x\), take \(v=x-\alpha e_1\) and
+\[
+ H=I-2\frac{vv^\top}{v^\top v},\qquad Hx=\alpha e_1 .
+\]
+The reflection preserves lengths. On the next column, act only below
+the first row so the zeros survive. Repeating gives
+\[
+ A\longmapsto\begin{pmatrix}R\\0\end{pmatrix},\qquad
+ y\longmapsto\begin{pmatrix}g\\h\end{pmatrix}.
+\]
+Now \(R\hat w=g\), and \(\|h\|_2\) is the residual norm. We can apply the
+reflections to the readings without forming a square \(Q\).
+\end{frame}
+
+\section{SVD and rank}
+\begin{frame}{A parameter direction and its image live in different spaces}
+In the calibration, a change \(v\in\mathbb R^3\) in the coefficients
+moves the prediction vector by \(Av\in\mathbb R^6\).
+\[
+ v_i\ \xrightarrow{\quad A\quad}\ \sigma_i u_i .
+\]
+\(v_i\) is a unit parameter direction. The length \(\sigma_i=\|Av_i\|_2\)
+tells us how far all six predictions move together. For positive
+\(\sigma_i\), \(u_i\) points along that change.
+\ask{Can we choose perpendicular directions on both sides?}
+\end{frame}
+\begin{frame}{Find the input directions from squared lengths}
+\[
+ \|Ax\|_2^2=x^\top A^\top A x .
+\]
+The matrix \(A^\top A\) is symmetric. Its eigenvalues \(\lambda_i\)
+are nonnegative because the squared length is nonnegative.
+\[
+ A^\top A v_i=\lambda_i v_i,\qquad
+ \|v_i\|_2=1 \quad\Longrightarrow\quad
+ \|Av_i\|_2=\sqrt{\lambda_i}.
+\]
+Thus \(\sigma_i=\sqrt{\lambda_i}\). If \(\lambda_i=0\),
+then \(Av_i=0\) and the input direction disappears.
+\end{frame}
+
+\begin{frame}{Why are the output directions orthogonal?}
+For each positive \(\sigma_i\), set \(u_i=Av_i/\sigma_i\).
+Dividing by the length makes \(u_i\) a unit vector.
+\[
+ u_i^\top u_j
+ =\frac{v_i^\top A^\top A v_j}{\sigma_i\sigma_j}
+ =\frac{\lambda_j\,v_i^\top v_j}{\sigma_i\sigma_j}.
+\]
+For \(i\ne j\), choose the input eigenvectors orthogonal.
+Their dot product vanishes, so the two output vectors are orthogonal too.
+\end{frame}
+
+\begin{frame}{Assemble the singular value decomposition}
+Expand \(x\) in the input eigenbasis. Each surviving component gives
+\((v_i^\top x)\sigma_i u_i\) at the output.
+\begin{definitionbox}{Compact SVD}
+If \(A\) is \(m\times n\) of rank \(r>0\), then
+\[
+ A=U_r\Sigma_r V_r^\top,\qquad \sigma_1\ge\cdots\ge\sigma_r>0 .
+\]
+\(V_r\) has \(r\) orthonormal input directions, \(\Sigma_r\) holds their
+stretches on the diagonal, and \(U_r\) has \(r\) orthonormal output directions.
+\end{definitionbox}
+The factor shapes are \((m\times r)(r\times r)(r\times n)\).
+\end{frame}
+
+
+\begin{frame}{How far does changing the slope move the readings?}
+For the calibration design,
+\[
+ A^\top A=\begin{pmatrix}6&0&4\\0&4&0\\4&0&4\end{pmatrix}.
+\]
+The slope direction \(v=(0,1,0)^\top\) has eigenvalue \(4\). Increasing
+the slope by one moves the readings by \(Av=t\), a vector of length \(2\).
+\medskip
+
+The intercept and the quadratic coefficient interact. Their eigenvalues
+solve \((6-\lambda)(4-\lambda)-16=0\). The three singular values are
+\[
+ \sqrt{5+\sqrt{17}},\qquad 2,\qquad \sqrt{5-\sqrt{17}} .
+\]
+\end{frame}
+
+\begin{frame}{What does each singular direction change?}
+\begin{center}
+\includegraphics[width=.93\linewidth]{../../figures/ch10/calibration-directions.pdf}
+\end{center}
+Each panel changes the coefficients by one unit along a different \(v_i\).
+Each point represents two readings. The length of all six prediction
+changes is \(\sigma_i\).
+\end{frame}
+
+\begin{frame}{How do those stretches affect the learning rate?}
+The least-squares loss \(F(w)=\tfrac12\|Aw-y\|_2^2\) has Hessian
+\(A^\top A\). One gradient step multiplies error along \(v_i\) by
+\(1-\eta\sigma_i^2\).
+\begin{resultbox}{Full column rank}
+\[
+ 0<\eta<2/\sigma_1^2,\qquad
+ \kappa_2(A^\top A)=\frac{\sigma_1^2}{\sigma_n^2}=\kappa_2(A)^2 .
+\]
+\end{resultbox}
+Here \(A\)'s stretch ratio is \(3.23\), and the curvature ratio is \(10.4\).
+The steepest direction limits the step, while a flat direction can still
+converge slowly.
+\end{frame}
+
+\begin{frame}{What if someone adds a fourth feature?}
+Append \(2+3t-t^2\) to the three calibration features. With
+\(d=(2,3,-1)^\top\), the new \(6\times4\) design is
+\[
+ D=[A,\;Ad], \qquad h=(-2,-3,1,1)^\top,\qquad Dh=0 .
+\]
+If we add one to the fourth coefficient and compensate in the first
+three, every prediction stays fixed:
+\[
+ D(w+s h)=Dw\qquad\text{for every real }s .
+\]
+Four coefficients describe three independent directions. The fourth
+singular value is zero.
+\end{frame}
+
+\begin{frame}{Which fit does the pseudoinverse choose?}
+The original fit gives one solution \(w_0=(2,2,1,0)^\top\).
+Every least-squares solution is \(w_0+s h\). The shortest one is
+perpendicular to the null direction \(h\):
+\[
+ (w_0+s h)^\top h=-9+15s=0
+ \quad\Longrightarrow\quad s=3/5 .
+\]
+\begin{resultbox}{Minimum-norm least squares}
+For compact \(D=U_r\Sigma_r V_r^\top\), the solution is
+\(D^\dagger y=V_r\Sigma_r^{-1}U_r^\top y\).
+Here it is \((4/5,1/5,8/5,3/5)^\top\).
+\end{resultbox}
+Only the three positive singular values enter the inverse.
+\end{frame}
+
+\begin{frame}{Why is a small positive singular value a problem?}
+A change of \(\delta u_i\) in the readings leads to a change in the
+minimum-norm coefficients of
+\[
+ D^\dagger(y+\delta u_i)-D^\dagger y
+ =\frac{\delta}{\sigma_i}\,v_i,\qquad \sigma_i>0 .
+\]
+In a design with \(\sigma_i=0.01\), a change of \(0.02\) in those readings shifts the
+coefficient vector by \(2\) along \(v_i\).
+\medskip
+
+At exactly zero, the data leave an entire coefficient direction undetermined.
+This is what happened when we added the redundant feature.
+\end{frame}
+
+\section{Truncation and PCA}
+\begin{frame}{What does it cost to discard a direction?}
+Each term \(\sigma_i u_i v_i^\top\) in the SVD has rank one.
+Keeping \(k\) such terms uses \(k\) independent directions.
+\begin{resultbox}{Best rank-\(k\) approximation}
+With the singular values in decreasing order,
+\[
+ A_k=\sum_{i=1}^{k}\sigma_i u_i v_i^\top,\qquad
+ \|A-A_k\|_F^2=\sum_{i>k}\sigma_i^2 .
+\]
+No matrix of rank at most \(k\) has smaller total squared entrywise error.
+\end{resultbox}
+The error is a sum of squares because the discarded terms are mutually
+orthogonal in the entrywise inner product.
+\end{frame}
+
+\begin{frame}{A digit has 64 pixels. Which coordinates should we keep?}
+Arrange the first 1,497 images from Lecture~9 in rows and subtract the
+mean image. For this \(1{,}497\times64\) matrix \(X=U_r\Sigma_r V_r^\top\),
+\[
+ \frac{X^\top X}{1{,}496}
+ =V_r\,\frac{\Sigma_r^2}{1{,}496}\,V_r^\top .
+\]
+The right singular vectors are the principal directions in pixel space.
+Each has training variance \(\sigma_i^2/1{,}496\).
+\medskip
+
+With a shared \(64\times12\) basis \(V_{12}\), store a new digit in 12 coordinates
+\(z=V_{12}^\top(x-\bar x)\). Reconstruct it as \(\hat x=\bar x+V_{12}z\).
+\end{frame}
+
+\begin{frame}{How many directions recover the strokes?}
+\begin{center}
+\includegraphics[height=.65\textheight]{../../figures/ch10/digit-reconstruction.pdf}
+\end{center}
+The digits are held out. The curve uses training images. The first
+\(k\) that preserves at least \(95\%\) of their variance is \(28\).
+\end{frame}
+
+\begin{frame}{Which factorization answers the question?}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{.60\linewidth}>{\raggedright\arraybackslash}p{.34\linewidth}@{}}
+\toprule
+What do we want from the matrix? & Factorization\\ \midrule
+Solve a square system for many loads & Pivoted LU\\[.30em]
+Generate Gaussian readings from a positive-definite covariance & Cholesky\\[.30em]
+Find directions of greatest variance & Eigendecomposition\\[.30em]
+Fit a model with independent columns & Thin QR\\[.30em]
+Find ambiguity or the shortest fit & Compact SVD\\[.30em]
+Compress a collection of centered images & Truncated SVD (PCA)\\ \bottomrule
+\end{tabular}
+\end{frame}
+\begin{frame}{Further reading}
+\begin{itemize}
+ \item \href{https://www.cs.cornell.edu/courses/cs4220/2026sp/lec/2026-02-13.html}{Cornell CS 4220: LU, Cholesky, and sampling Gaussian vectors}
+ \item \href{https://ee263.stanford.edu/lectures/ls_via_qr.pdf}{Stanford EE263: Least squares via QR factorization}
+ \item \href{https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/resources/lecture-29-singular-value-decomposition/}{MIT 18.06: Lecture 29 on singular value decomposition}
+ \item \href{https://ee263.stanford.edu/lectures/26q3/original/18_pca.pdf}{Stanford EE263: Principal component analysis}
+\end{itemize}
+\end{frame}
+\end{document}

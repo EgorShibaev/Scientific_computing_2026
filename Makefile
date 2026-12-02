@@ -2,7 +2,7 @@ PROJECT := scientific_computing_2026
 BUILD := build
 DIST := dist
 
-.PHONY: all pdf lecture-03-slides lecture-04-slides lecture-05-slides lecture-06-slides lecture-07-slides lecture-08-slides seminar-01 clean
+.PHONY: all pdf lecture-03-slides lecture-04-slides lecture-05-slides lecture-06-slides lecture-07-slides lecture-08-slides lecture-10-slides seminar-01 clean
 
 all: pdf
 
@@ -40,6 +40,11 @@ lecture-08-slides:
 	mkdir -p $(BUILD)/lecture-08-slides
 	tectonic -X compile presentations/lecture-08/lecture-08.tex --outdir $(BUILD)/lecture-08-slides --keep-logs
 	cp $(BUILD)/lecture-08-slides/lecture-08.pdf presentations/lecture-08/lecture-08.pdf
+
+lecture-10-slides:
+	mkdir -p $(BUILD)/lecture-10-slides
+	tectonic -X compile presentations/lecture-10/lecture-10.tex --outdir $(BUILD)/lecture-10-slides --keep-logs
+	cp $(BUILD)/lecture-10-slides/lecture-10.pdf presentations/lecture-10/lecture-10.pdf
 
 seminar-01:
 	mkdir -p $(BUILD)/seminar-01
